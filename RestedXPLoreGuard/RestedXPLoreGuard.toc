@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: RestedXP LoreGuard
+## Notes: Keeps new Forever quest lore open for manual acceptance and turn-in.
+## Author: jackNine
+## Version: 1.0.0
+## Category: Quests
+## OptionalDeps: RXPGuides
+## SavedVariablesPerCharacter: RestedXPLoreGuardDB
+
+VanillaQuests.lua
+Core.lua
+Integration.lua
+Main.lua
+StepIndicator.lua
