@@ -71,6 +71,20 @@ GossipFrame=CreateFrame('Frame')
 DEFAULT_CHAT_FRAME={AddMessage=function(_,v) messages[#messages+1]=v end}
 C_GossipInfo={GetAvailableQuests=function() return available or {} end,
               GetActiveQuests=function() return active or {} end}
+selected=0
+local function selectQuest(kind,value)
+    selected=selected+1; selectedKind=kind; selectedValue=value
+end
+C_GossipInfo.SelectActiveQuest=function(id) selectQuest('active',id) end
+C_GossipInfo.SelectAvailableQuest=function(id) selectQuest('available',id) end
+function GetNumActiveQuests() return #(active or {}) end
+function GetNumAvailableQuests() return #(available or {}) end
+function GetActiveTitle(i) local q=active[i]; return q.title,q.isComplete end
+function GetActiveQuestID(i) return active[i].questID end
+function GetAvailableQuestInfo(i) return false,0,false,false,available[i].questID end
+function SelectActiveQuest(i) selectQuest('active-index',i) end
+function SelectAvailableQuest(i) selectQuest('available-index',i) end
+function IsControlKeyDown() return controlDown==true end
 RXP={questAccept={},questTurnIn={},disabledQuests={},
  settings={profile={enableQuestAutomation=true}}}
 calls=0
@@ -145,13 +159,114 @@ class LoreGuardTests(unittest.TestCase):
             assert(not RestedXPLoreGuardNotice:IsShown())
         ''')
 
-    def test_mixed_npc_lists_pause_selection_but_classic_only_passes(self):
+    def test_mixed_npc_lists_without_eligible_classic_quests_stay_manual(self):
         self.lua.execute('''
             available={{questID=747},{questID=900001}}
             RXP:QuestAutomation('GOSSIP_SHOW'); assert(calls==0)
             available={{questID=747}}; active={{questID=900001,isComplete=true}}
             RXP:QuestAutomation('GOSSIP_SHOW'); assert(calls==0)
             active={}; RXP:QuestAutomation('GOSSIP_SHOW'); assert(calls==1)
+        ''')
+
+    def test_legacy_greeting_turns_in_cliffspring_river_among_other_offers(self):
+        self.lua.execute('''
+            assert(NS.Classify(4762)=='classic')
+            active={{questID=4762,title='The Cliffspring River',isComplete=true}}
+            available={{questID=953},{questID=900001}}
+            RXP.GetStepQuestReward=function(id) return 0,id==4762 end
+            RXP:QuestAutomation('QUEST_GREETING')
+            assert(selected==1 and selectedKind=='active-index' and selectedValue==1)
+            assert(calls==0)
+            QuestFrameGreetingPanel:Show()
+            RXP.QuestAutomation()
+            assert(selected==2)
+            currentID=4762
+            RXP:QuestAutomation('QUEST_PROGRESS'); RXP:QuestAutomation('QUEST_COMPLETE')
+            assert(calls==2)
+        ''')
+
+    def test_legacy_greeting_uses_ids_not_colliding_titles(self):
+        self.lua.execute('''
+            active={{questID=900001,title='The Cliffspring River',isComplete=true},
+                    {questID=4762,title='The Cliffspring River',isComplete=true}}
+            RXP.GetStepQuestReward=function() return 0,true end
+            RXP:QuestAutomation('QUEST_GREETING')
+            assert(selected==1 and selectedValue==2)
+            active={}
+            available={{questID=900001},{questID=747}}
+            RXP.QuestAutoAccept=function() return true end
+            RXP:QuestAutomation('QUEST_GREETING')
+            assert(selected==2 and selectedKind=='available-index' and selectedValue==2)
+            currentID=900001; RXP:QuestAutomation('QUEST_DETAIL'); assert(calls==0)
+        ''')
+
+    def test_mixed_gossip_selects_only_eligible_classic_quests(self):
+        self.lua.execute('''
+            active={{questID=900001,isComplete=true},{questID=4762,isComplete=true}}
+            available={{questID=900002},{questID=747}}
+            RXP.GetStepQuestReward=function() return 0,true end
+            RXP.QuestAutoAccept=function() return true end
+            RXP:QuestAutomation('GOSSIP_SHOW')
+            assert(selected==1 and selectedKind=='active' and selectedValue==4762)
+            active={}
+            RXP:QuestAutomation('GOSSIP_SHOW')
+            assert(selected==2 and selectedKind=='available' and selectedValue==747)
+            assert(calls==0)
+        ''')
+
+    def test_selective_automation_respects_rxp_controls_and_quest_eligibility(self):
+        self.lua.execute('''
+            active={{questID=747,isComplete=true}}
+            available={{questID=900001},{questID=2}}
+            RXP.GetStepQuestReward=function() return 0,false end
+            RXP.QuestAutoAccept=function() return false end
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==0)
+            RXP.GetStepQuestReward=function() return 0,true end
+            RXP.QuestAutoAccept=function() return true end
+            RXP.settings.profile.enableQuestAutomation=false
+            RXP:QuestAutomation('QUEST_GREETING'); RXP:QuestAutomation('GOSSIP_SHOW')
+            assert(selected==0)
+            RXP.settings.profile.enableQuestAutomation=true; controlDown=true
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==0)
+            controlDown=false; RXP.isHidden=true
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==0)
+            RXP.isHidden=false; active[1].isComplete=false
+            RXP:QuestAutomation('QUEST_GREETING')
+            assert(selected==1 and selectedKind=='available-index' and selectedValue==2)
+        ''')
+
+    def test_missing_ids_or_legacy_id_apis_never_use_stale_current_id(self):
+        self.lua.execute('''
+            active={{title='The Hunt Begins',isComplete=true}}
+            available={{title='The Hunt Begins'}}
+            currentID=747
+            RXP.GetStepQuestReward=function() return 0,true end
+            RXP.QuestAutoAccept=function() return true end
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==0)
+            GetActiveQuestID=nil; GetAvailableQuestInfo=nil
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==0)
+        ''')
+
+    def test_selection_honors_explicit_quest_overrides(self):
+        self.lua.execute('''
+            available={{questID=900001},{questID=747}}
+            RXP.QuestAutoAccept=function() return true end
+            SlashCmdList.RESTEDXPLOREGUARD('protect 747')
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==0)
+            SlashCmdList.RESTEDXPLOREGUARD('allow 900001')
+            RXP:QuestAutomation('QUEST_GREETING')
+            assert(selected==1 and selectedValue==1)
+        ''')
+
+    def test_missing_selection_api_cannot_use_available_selector_for_turnin(self):
+        self.lua.execute('''
+            active={{questID=747,isComplete=true}}
+            available={{questID=900001}}
+            RXP.GetStepQuestReward=function() return 0,true end
+            C_GossipInfo.SelectActiveQuest=nil
+            RXP:QuestAutomation('GOSSIP_SHOW'); assert(selected==0)
+            SelectActiveQuest=nil
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==0)
         ''')
 
     def test_unknown_gossip_and_legacy_greeting_preserve_manual_choice(self):
@@ -527,9 +642,29 @@ class UpstreamIntegrationTests(unittest.TestCase):
             available={{questID=900001},{questID=747}}
             originalAutomation(rxpFrame,'GOSSIP_SHOW'); assert(selected==1)
             selected=0; GossipFrame:Show()
-            RXP.QuestAutomation(); assert(selected==0)
+            RXP.QuestAutomation()
+            assert(selected==1 and selectedValue==747)
             available={{questID=747}}
-            RXP.QuestAutomation(); assert(selected==1)
+            RXP.QuestAutomation(); assert(selected==2)
+        ''')
+
+    def test_real_legacy_greeting_then_classic_progress_and_reward(self):
+        self.lua.execute('''
+            active={{questID=747,title='The Hunt Begins',isComplete=true},
+                    {questID=900001,title='New Forever Quest',isComplete=true}}
+            available={{questID=900002}}
+            RXP.questTurnIn['The Hunt Begins']=RXP.questTurnIn[747]
+            RXP:QuestAutomation('QUEST_GREETING')
+            assert(selected==1 and selectedValue==1)
+            currentID=747; choices=0
+            RXP:QuestAutomation('QUEST_PROGRESS')
+            RXP:QuestAutomation('QUEST_COMPLETE')
+            assert(completed==1 and rewarded==1)
+            active={{questID=900001,title='New Forever Quest',isComplete=true}}
+            RXP:QuestAutomation('QUEST_GREETING'); assert(selected==1)
+            currentID=900001
+            RXP:QuestAutomation('QUEST_PROGRESS'); RXP:QuestAutomation('QUEST_COMPLETE')
+            assert(completed==1 and rewarded==1)
         ''')
 
     def test_recent_classic_turnin_cannot_close_new_lore_window(self):

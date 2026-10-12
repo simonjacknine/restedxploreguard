@@ -7,6 +7,7 @@ Preserve new **WoW Forever** quest lore while keeping RestedXP automation for Cl
 ## Features
 
 - Manual acceptance, quest progress and reward turn-in for new Forever quests.
+- Automatic processing of eligible Classic quests, including mixed NPC quest lists.
 - A WoW Forever logo on RestedXP steps containing an unfinished new quest.
 - A larger logo attached below the quest window.
 - English tooltips, notices and commands.
@@ -14,7 +15,7 @@ Preserve new **WoW Forever** quest lore while keeping RestedXP automation for Cl
 
 ## Installation
 
-Download `RestedXPLoreGuard-1.0.0-Forever.zip` from Releases and extract it into
+Download `RestedXPLoreGuard-1.0.1-Forever.zip` from Releases and extract it into
 `Interface/AddOns` in your Forever client. Enable RestedXP Guides and RestedXP
 LoreGuard, then restart the game. Run `/rxplg status` to verify the integration.
 

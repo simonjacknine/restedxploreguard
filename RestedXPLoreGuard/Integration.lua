@@ -64,7 +64,10 @@ function NS.Install()
         return false
     end
     local function guarded(self, event, ...)
-        if NS.ShouldBlock(rxp, event, ...) then return end
+        if NS.ShouldBlock(rxp, event, ...) then
+            NS.SelectClassicQuest(rxp, event or NS.VisibleEvent())
+            return
+        end
         return original(self, event, ...)
     end
     -- RXP stores the original function directly in an anonymous OnEvent frame.

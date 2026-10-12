@@ -1,4 +1,4 @@
-# RestedXP LoreGuard — 1.0.0
+# RestedXP LoreGuard — 1.0.1
 
 A companion addon for **WoW Forever (Interface 16001)** and **RestedXP Guides**.
 New Forever quests stay open for reading and manual confirmation, even when
@@ -36,12 +36,13 @@ This is an independent community addon, not an official RestedXP product.
 - **“New Forever Quest”** appears once per quest interaction in chat.
 - Acceptance, progress dialogs and reward turn-in remain manual for new quests.
 - Known Classic quests retain RestedXP's normal automation.
-- When an NPC offers both Classic and Forever quests, automatic selection pauses.
-  After manually selecting a Classic quest, its normal automation resumes.
+- NPC quest lists process eligible Classic turn-ins and acceptance automatically,
+  even when the same NPC also offers Forever quests. Protected quests are skipped.
+  Classic turn-ins keep priority over acceptance, following RestedXP's settings.
 - Guide progress continues to update after manual acceptance and turn-in.
 - Missing or invalid quest IDs also pause automation, without labeling the quest
-  as a confirmed new Forever quest. Legacy greetings and shared-quest events
-  without reliable IDs remain manual.
+  as a confirmed new Forever quest. Greeting menus use the client's actual quest
+  IDs; candidates and shared-quest events without reliable IDs remain manual.
 
 ## Commands
 
@@ -83,7 +84,8 @@ quest windows still receive the chat notice. Basic protection and logo placement
 3. Open a new Forever quest: the notice appears and the text stays open until
    you accept manually.
 4. Check progress and reward dialogs, with and without reward choices.
-5. Visit an NPC offering both Classic and new quests: selection stays manual.
+5. Visit an NPC offering both Classic and new quests: eligible Classic quests
+   process automatically, while new quests stay manual.
 6. Open a new quest immediately after turning in a Classic quest: it stays open.
 7. Share a new quest with a party member: confirmation stays manual.
 8. Test `/rxplg off`, `/rxplg on` and `/reload`.

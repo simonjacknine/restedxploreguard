@@ -2,7 +2,7 @@
 ## Title: RestedXP LoreGuard
 ## Notes: Keeps new Forever quest lore open for manual acceptance and turn-in.
 ## Author: jackNine
-## Version: 1.0.0
+## Version: 1.0.1
 ## Category: Quests
 ## OptionalDeps: RXPGuides
 ## SavedVariablesPerCharacter: RestedXPLoreGuardDB
